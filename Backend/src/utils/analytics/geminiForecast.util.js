@@ -2,6 +2,7 @@
 const DEFAULT_PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const DEFAULT_FALLBACK_MODELS = [
   "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
   "gemini-flash-lite-latest",
 ];
 const RETIRED_MODEL_IDS = new Set(["gemini-2.5-flash-lite"]);
@@ -37,9 +38,9 @@ function isRetryableStatus(status) {
 }
 
 function isFallbackEligibleStatus(status) {
-  // Do NOT fall back across models on 429 rate-limit/quota errors so
-  // upstream cooldown guards stay effective, or on 401/403 key errors.
-  return status === 404 || isRetryableStatus(status);
+  // Rate limits are scoped to a model, so try the next configured model.
+  // Do not switch models for authentication or location/precondition errors.
+  return status === 404 || status === 429 || isRetryableStatus(status);
 }
 
 function parseJsonResponse(rawText) {
