@@ -3,6 +3,7 @@ const DEFAULT_PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite
 const DEFAULT_FALLBACK_MODELS = [
   "gemini-3.1-flash-lite",
   "gemini-3.8-flash",
+  "gemini-4-hydrogen",
   "gemini-flash-lite-latest",
 ];
 const RETIRED_MODEL_IDS = new Set(["gemini-2.5-flash-lite"]);
@@ -39,8 +40,13 @@ function isRetryableStatus(status) {
 
 function isFallbackEligibleStatus(status) {
   // Rate limits are scoped to a model, so try the next configured model.
-  // Do not switch models for authentication or location/precondition errors.
+  // Location errors are handled separately only when Google returns its
+  // explicit unsupported-location message; do not switch on other 400s.
   return status === 404 || status === 429 || isRetryableStatus(status);
+}
+
+function isLocationRestrictedError(err) {
+  return err?.status === 400 && /user location is not supported for the api use/i.test(err.message || "");
 }
 
 function parseJsonResponse(rawText) {
@@ -153,7 +159,9 @@ async function callGeminiJSON({
           continue;
         }
 
-        const canTryFallback = i < models.length - 1 && (err.retryable || isFallbackEligibleStatus(err.status));
+        const canTryFallback = i < models.length - 1 && (
+          err.retryable || isFallbackEligibleStatus(err.status) || isLocationRestrictedError(err)
+        );
         if (canTryFallback) {
           console.warn(`[Gemini] ${activeModel} failed (${err.message}); falling back to ${models[i + 1]}.`);
           break;
