@@ -49,7 +49,7 @@ function parseBacktestLastDay(raw) {
 }
 
 const FORECAST_BACKTEST_LAST_DAY = parseBacktestLastDay(
-  process.env.FORECAST_BACKTEST_LAST_DAY ?? "2026-10-23"
+  process.env.FORECAST_BACKTEST_LAST_DAY ?? "off"
 );
 
 if (FORECAST_BACKTEST_LAST_DAY) {

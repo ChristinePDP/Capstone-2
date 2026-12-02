@@ -1,4 +1,4 @@
-import { ActionableRecommendationService } from '../services/aiAnalytics.service.js';
+import { ActionableRecommendationService, ProductForecastService, SalesForecastService, PerformanceSummaryService } from '../services/aiAnalytics.service.js';
 import { emitRealtimeChange } from '../services/realtime.service.js';
 import { InventoryLogService } from '../services/inventory.service.js';
 
@@ -30,9 +30,13 @@ export const runRecommendationsJob = async () => {
 export const runInsightsJob = runRecommendationsJob;
 
 // ISANG entry point (cron at POST /run-daily):
-//   1) Expired inventory -> waste (exact-batch transaction)
-//   2) Actionable Recommendations (gamit ang cached forecast)
+//   1) Refresh Sales + Product forecasts
+//   2) Expired inventory -> waste (exact-batch transaction)
+//   3) Actionable Recommendations, then Performance Summary
 export const runDailyAnalyticsJob = async () => {
+  await runStep('Sales forecast', () => SalesForecastService.refreshSalesForecast());
+  await runStep('Product forecast', () => ProductForecastService.refreshProductForecast());
+
   await runStep('Expired inventory waste', async () => {
     const result = await InventoryLogService.autoLogExpiredBatches();
     if (result.logged > 0) {
@@ -42,5 +46,7 @@ export const runDailyAnalyticsJob = async () => {
     }
     console.log(`[DailyJob] Auto-logged ${result.logged || 0} expired batch(es) to waste; skipped ${result.skipped || 0} incompatible batch(es).`);
   });
+
   await runRecommendationsJob();
+  await runStep('Performance summary', () => PerformanceSummaryService.getPerformanceSummary(true));
 };
