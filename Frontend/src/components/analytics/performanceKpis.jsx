@@ -78,7 +78,7 @@ export default function PerformanceKpis({ kpi, isLoading }) {
   const cards = [
     { label: 'Total Sales', text: salesText, delta: currentKpi.sDelta, invert: false, Icon: Wallet },
     { label: 'Total Expenses', text: expensesText, delta: currentKpi.eDelta, invert: true, Icon: Receipt },
-    { label: 'Recorder Margin', text: profitText, delta: currentKpi.pDelta, invert: false, Icon: PiggyBank },
+    { label: 'Recorded Margin', text: profitText, delta: currentKpi.pDelta, invert: false, Icon: PiggyBank },
     { label: 'Number of Orders', text: ordersText, delta: currentKpi.oDelta, invert: false, Icon: ShoppingBag },
   ];
 
