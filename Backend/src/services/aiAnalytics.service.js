@@ -18,10 +18,11 @@ const TIMEFRAME_DAYS = { "30d": 30 };
 // ==========================================
 // Para sa Forecast Accuracy Testing: ang Sales Forecast at Product Forecast ay
 // HINDI gagamit ng kahit anong order na mas bago sa FORECAST_BACKTEST_LAST_DAY.
-// Default: "2026-10-23". Ibig sabihin:
-//   - huling araw ng history na ibibigay kay Gemini = Oct 23, 2026 (Manila)
-//   - "ngayon" ng forecast = Oct 24, 2026, kaya ang forecast window ay
-//     Oct 24 hanggang Nov 22, 2026 (30 araw) — ito ang ikukumpara sa actual.
+// Default: "2026-09-23". Ibig sabihin:
+//   - huling araw ng history na ibibigay kay Gemini = Sep 23, 2026 (Manila)
+//   - "ngayon" ng forecast = Sep 24, 2026, kaya ang forecast window ay
+//     Sep 24 hanggang Oct 23, 2026 (30 araw) — ito ang ikukumpara sa actual.
+// (Naunang backtest: cutoff 2026-10-23 -> forecast window Oct 24 - Nov 22, 2026.)
 //
 // Para i-OFF at bumalik sa live forecast (gamit ang kasalukuyang petsa), i-set
 // ang env var FORECAST_BACKTEST_LAST_DAY=off (puwede rin "none" o "live"),
@@ -49,7 +50,7 @@ function parseBacktestLastDay(raw) {
 }
 
 const FORECAST_BACKTEST_LAST_DAY = parseBacktestLastDay(
-  process.env.FORECAST_BACKTEST_LAST_DAY ?? "off"
+  process.env.FORECAST_BACKTEST_LAST_DAY ?? "2026-09-23"
 );
 
 if (FORECAST_BACKTEST_LAST_DAY) {
@@ -3203,5 +3204,6 @@ export {
   ActionableRecommendationService,
   ProductForecastService,
   SalesForecastService,
-  PerformanceSummaryService
+  PerformanceSummaryService,
+  FORECAST_BACKTEST_LAST_DAY
 };
