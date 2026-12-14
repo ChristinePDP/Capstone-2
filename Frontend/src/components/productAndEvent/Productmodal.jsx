@@ -361,7 +361,7 @@ function ImageCropDialog({ imageUrl, fileName, onCancel, onApply }) {
   );
 }
 
-export default function ProductModal({ isOpen = true, onClose, product, onSaveSuccess, onDelete, showToast = () => {} }) {
+export default function ProductModal({ isOpen = true, onClose, product, onSaveSuccess, onArchive, showToast = () => {} }) {
   const initialFormState = product ? {
     name: product.name || '',
     category: product.category || PRODUCT_CATEGORIES[0],
@@ -618,9 +618,9 @@ export default function ProductModal({ isOpen = true, onClose, product, onSaveSu
     }
   };
 
-  const handleDeleteClick = () => {
-    if (!isEditing || !onDelete) return;
-    onDelete(product.id);
+  const handleArchiveClick = () => {
+    if (!isEditing || !onArchive) return;
+    onArchive(product);
   };
 
   const closeProductModal = onClose || (() => window.history.back());
@@ -647,7 +647,7 @@ export default function ProductModal({ isOpen = true, onClose, product, onSaveSu
     <Modal isOpen={isOpen} onClose={closeGuard.requestClose} title={isEditing ? `Edit Product` : 'Add Product'} size="2xl" closeOnBackdrop={false}
       footer={
         <div className="flex items-center gap-2 sm:gap-3 w-full">
-          {isEditing && <Button variant="danger" className="flex-1 sm:flex-none px-2 sm:px-4" onClick={handleDeleteClick} disabled={isSubmitting}>Delete<span className="hidden sm:inline">&nbsp;Product</span></Button>}
+          {isEditing && <Button variant="secondary" className="flex-1 sm:flex-none px-2 sm:px-4" onClick={handleArchiveClick} disabled={isSubmitting}>Archive<span className="hidden sm:inline">&nbsp;Product</span></Button>}
           <div className="flex flex-2 sm:flex-none gap-2 sm:gap-3 sm:ml-auto">
             <Button variant="secondary" className="flex-1 sm:flex-none px-2 sm:px-4" onClick={closeGuard.requestClose} disabled={isSubmitting}>Close</Button>
             <Button variant="dark" className="flex-[1.4] sm:flex-none px-2 sm:px-4" onClick={handleSave} disabled={isSubmitting}>

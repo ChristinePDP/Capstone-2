@@ -20,6 +20,7 @@ import {
   getBundle,
   addBundle,
   editBundle,
+  setBundleArchived,
   removeBundle
 } from '../controller/productAndEvent.controller.js';
 import { authMiddlewareJwt, requireRole } from '../middleware/auth.middleware.js';
@@ -93,6 +94,7 @@ router.delete('/:id', removeProduct);
 router.post('/upload-image', uploadSingleImage, uploadProductImage);
 router.post('/bundles', addBundle);
 router.put('/bundles/:id', editBundle);
+router.patch('/bundles/:id/archive', setBundleArchived);
 router.delete('/bundles/:id', removeBundle);
 router.post('/events', addEvent);
 router.put('/events/:id', editEvent);

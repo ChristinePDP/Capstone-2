@@ -662,6 +662,8 @@ export const getAllBundles = async (filters = {}) => {
     const visibleOnly = filters.visibleOnly === 'true' || filters.visibleOnly === true;
     if (visibleOnly) {
       return byCategory.filter(b =>
+        !b.is_archived
+        &&
         b.is_active
         && b.is_within_date_range
         && b.has_production_formula === true
@@ -796,6 +798,8 @@ export const updateBundle = async (id, bundleData) => {
         package_items: []
       };
 
+  bundleToUpdate.is_archived = bundleData.is_archived;
+
   Object.keys(bundleToUpdate).forEach((key) => {
     if (bundleToUpdate[key] === undefined) delete bundleToUpdate[key];
   });
@@ -822,6 +826,17 @@ export const updateBundle = async (id, bundleData) => {
     return enrichBundleWithPricing(response.data, occasionsByTag);
   } catch (error) {
     throw new Error(`Service Error (updateBundle): ${error.message}`);
+  }
+};
+
+export const updateBundleArchiveStatus = async (id, archived) => {
+  try {
+    const response = await BundleModel.update(id, { is_archived: archived });
+    if (response.error) throw new Error(response.error.message);
+    if (response.notFound) return null;
+    return response.data;
+  } catch (error) {
+    throw new Error(`Service Error (updateBundleArchiveStatus): ${error.message}`);
   }
 };
 

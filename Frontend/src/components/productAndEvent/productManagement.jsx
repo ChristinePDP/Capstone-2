@@ -257,6 +257,7 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
   const [posAvailabilityById, setPosAvailabilityById] = useState({});
   const [, setBundlesLoading] = useState(true);
   const [deleteBundleTarget, setDeleteBundleTarget] = useState(null);
+  const [archiveBundleTarget, setArchiveBundleTarget] = useState(null);
 
   // Edit ng Bundle/Package: bubuksan ang form modal DITO MISMO (hindi na lilipat
   // sa Promo Bundles tab), kaya mananatili ka sa kasalukuyang category/tab.
@@ -469,11 +470,10 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
   // bundle rows lang — hindi na ito hinahanap sa `products` kasi wala nang
   // product ang may category na 'Package'. Sa ibang category tab (Cake,
   // Pastry, atbp.), products lang gaya ng dati.
-  const filteredBundles = category === 'All'
-    ? bundles.filter(bundleSearchOk)
-    : category === 'Package'
-      ? bundles.filter(b => b.category === 'Package' && bundleSearchOk(b))
-      : [];
+  const filteredBundles = bundles
+    .filter(b => (b.is_archived === true) === showArchives)
+    .filter(bundleSearchOk)
+    .filter(b => category === 'All' || (category === 'Package' && b.category === 'Package'));
   const bundlesWithAvailability = filteredBundles.map(bundle => ({
     ...bundle,
     package_items: (bundle.package_items || []).map(item => ({
@@ -481,8 +481,8 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
       availability: posAvailabilityById[String(item.product_id)],
     })),
   }));
-  const archivedCount = products.filter(p => p.is_archived).length;
-  const visibleItemCount = activeProducts.length + (showArchives ? 0 : bundlesWithAvailability.length);
+  const archivedCount = products.filter(p => p.is_archived).length + bundles.filter(b => b.is_archived).length;
+  const visibleItemCount = activeProducts.length + bundlesWithAvailability.length;
 
   // Package at Bundle ay parehong na-e-edit na sa Promo Bundles form (doon
   // na ang Package Contents UI); ginagamit lang dito ang BundleCard grid
@@ -629,6 +629,24 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
 
   const handleDeleteBundle = (bundle) => setDeleteBundleTarget(bundle);
 
+  const archiveBundle = async (bundle, archived) => {
+    try {
+      const response = await fetch(`${BUNDLES_API}/${bundle.id}/archive`, {
+        method: 'PATCH', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success === false) throw new Error(result.message || result.error || 'Failed to update archive status.');
+      setBundles(prev => prev.map(item => String(item.id) === String(bundle.id) ? { ...item, is_archived: archived } : item));
+      if (bundlesListCache) bundlesListCache = bundlesListCache.map(item => String(item.id) === String(bundle.id) ? { ...item, is_archived: archived } : item);
+      clearBundlesPageCache();
+      showToast(archived ? `${bundle.bundle_name} moved to Archives.` : `${bundle.bundle_name} restored.`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to update archive status.', 'warning');
+    }
+  };
+
   const confirmDeleteBundle = async () => {
     try {
       const entityLabel = deleteBundleTarget.category === 'Package' ? 'package' : 'bundle';
@@ -701,8 +719,8 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
           ))}
           {/* Isinasama ang mga Promo Bundle sa "All" view — sa hulihan ng
               listahan, pagkatapos ng lahat ng regular na product. */}
-          {!showArchives && bundlesWithAvailability.map(b => (
-            <BundleCard key={`bundle-${b.id}`} bundle={b} onEdit={handleEditBundle} onDelete={handleDeleteBundle} />
+          {bundlesWithAvailability.map(b => (
+            <BundleCard key={`${showArchives ? 'archived-' : ''}bundle-${b.id}`} bundle={b} archived={showArchives} archiveMode onEdit={handleEditBundle} onDelete={showArchives ? handleDeleteBundle : setArchiveBundleTarget} onRestore={bundle => archiveBundle(bundle, false)} />
           ))}
           {!filtered.length && !filteredBundles.length && (error
             ? <ErrorState className="col-span-full" description={error} onRetry={() => fetchProducts(true)} />
@@ -717,6 +735,7 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
         onClose={handleCloseModal}
         product={editProduct}
         onSaveSuccess={handleSaveSuccess}
+        onArchive={product => { setArchiveTarget(product); handleCloseModal(); }}
         showToast={showToast}
         allProducts={products}
       />
@@ -776,6 +795,18 @@ export default function ProductManagementPage({ autoOpenAdd = false, onAutoOpenH
         allProducts={bundleModal.allProducts}
         events={bundleModal.events}
         onSaved={handleBundleSaved}
+      />
+
+      <ConfirmModal
+        isOpen={!!archiveBundleTarget}
+        onClose={() => setArchiveBundleTarget(null)}
+        onConfirm={async () => {
+          await archiveBundle(archiveBundleTarget, true);
+          setArchiveBundleTarget(null);
+        }}
+        title={<>Archive <span className="font-extrabold text-[#3B1F0A]">"{archiveBundleTarget?.bundle_name}"</span>?</>}
+        message="This package or bundle will be hidden from the active catalog. You can restore it anytime from Archives."
+        confirmLabel="Archive"
       />
 
       <ConfirmModal

@@ -802,6 +802,7 @@ async function getRecentSalesTrend(days) {
   const orders = await OrdersModel.getByDateRange(startDate, endDate, {
     columns: "amount_paid, created_at",
     excludeCancelled: true,
+    dateColumn: "created_at",
     ascending: true,
   });
 
@@ -3035,7 +3036,7 @@ const SalesForecastService = {
 // 4. PERFORMANCE SUMMARY SERVICE (AI-GENERATED TEXT SUMMARY)
 // ==========================================
 const PS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const PS_MASTER_CACHE_KEY = "performance_summary_master";
+const PS_MASTER_CACHE_KEY = "performance_summary_master_v2";
 const PS_PERIOD_DAYS = 7;
 const PS_TOP_PRODUCTS_COUNT = 3;
 
@@ -3092,9 +3093,17 @@ async function getSummaryContext() {
   const priorEnd = priorEndDate.toISOString();
 
   const [currentOrders, currentInventoryLogs, priorOrders, priorInventoryLogs, topProducts] = await Promise.all([
-    OrdersModel.getByDateRange(currentStart, currentEnd, { columns: "amount_paid, created_at", excludeCancelled: true }),
+    OrdersModel.getByDateRange(currentStart, currentEnd, {
+      columns: "amount_paid, created_at",
+      excludeCancelled: true,
+      dateColumn: "created_at",
+    }),
     InventoryLogsModel.getByDateRange(currentStart, currentEnd),
-    OrdersModel.getByDateRange(priorStart, priorEnd, { columns: "amount_paid, created_at", excludeCancelled: true }),
+    OrdersModel.getByDateRange(priorStart, priorEnd, {
+      columns: "amount_paid, created_at",
+      excludeCancelled: true,
+      dateColumn: "created_at",
+    }),
     InventoryLogsModel.getByDateRange(priorStart, priorEnd),
     getTopProductsForRange(currentStart, currentEnd),
   ]);
@@ -3158,14 +3167,18 @@ function emptySummaryPayload() {
 const isUsableSummaryCache = (cached) =>
   !!(cached?.payload && String(cached.payload.summaryText || "").trim().length > 0);
 
+const isFreshSummaryCache = (cached) =>
+  isUsableSummaryCache(cached)
+  && Number.isFinite(Date.parse(cached.expires_at))
+  && Date.parse(cached.expires_at) > Date.now();
+
 const PerformanceSummaryService = {
   async getPerformanceSummary(forceRefresh = false) {
+    const cached = await AiCacheModel.getByKey(PS_MASTER_CACHE_KEY);
     if (!forceRefresh) {
-      const cached = await AiCacheModel.getByKey(PS_MASTER_CACHE_KEY);
-      if (isUsableSummaryCache(cached)) {
+      if (isFreshSummaryCache(cached)) {
         return { ...cached.payload, insufficientData: false };
       }
-      return { ...emptySummaryPayload(), insufficientData: true, message: "No cached summary available. Awaiting Cron execution." };
     }
 
     return singleFlight("performance_summary", async () => {
@@ -3184,8 +3197,8 @@ const PerformanceSummaryService = {
         return { ...payload, insufficientData: false };
       } catch (err) {
         console.error("[PerformanceSummaryService] Gemini summary failed:", err.message);
-        const existingCache = await AiCacheModel.getByKey(PS_MASTER_CACHE_KEY).catch(() => null);
-        if (isUsableSummaryCache(existingCache)) {
+        const existingCache = cached || await AiCacheModel.getByKey(PS_MASTER_CACHE_KEY).catch(() => null);
+        if (isFreshSummaryCache(existingCache)) {
           console.warn(`[PerformanceSummaryService] Kept previous cached summary: ${JSON.stringify(existingCache.payload)}`);
           return { ...existingCache.payload, insufficientData: false };
         }

@@ -67,7 +67,7 @@ export default function StackedBar({ period = 'Past 7 Days', height = 220, data:
       const Expenses = Number(d.Expenses || 0);
       const Profit = Sales - Expenses;
       const isLoss = Expenses > Sales;
-      
+
       let VisBaseExpenses = null;
       let VisBaseSales = null;
       let VisExcessExpenses = null;
@@ -76,11 +76,11 @@ export default function StackedBar({ period = 'Past 7 Days', height = 220, data:
 
       if (isHourly) {
         if (isLoss) {
-          VisBaseSales = Sales > 0 ? Sales : null; 
-          VisExcessExpenses = Expenses > Sales ? Expenses - Sales : null; 
+          VisBaseSales = Sales > 0 ? Sales : null;
+          VisExcessExpenses = Expenses > Sales ? Expenses - Sales : null;
         } else {
-          VisBaseExpenses = Expenses > 0 ? Expenses : null; 
-          VisSalesRemainder = Sales > Expenses ? Sales - Expenses : null; 
+          VisBaseExpenses = Expenses > 0 ? Expenses : null;
+          VisSalesRemainder = Sales > Expenses ? Sales - Expenses : null;
         }
       } else {
         VisBaseExpenses = Expenses > 0 ? Expenses : null;
@@ -97,7 +97,7 @@ export default function StackedBar({ period = 'Past 7 Days', height = 220, data:
         VisBaseSales,
         VisExcessExpenses,
         VisProfit,
-        VisSalesRemainder
+        VisSalesRemainder,
       };
     });
   }, [propData, isHourly]);

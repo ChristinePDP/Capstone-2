@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Plus, Edit2, Trash2, X, Search, Package, Loader2, Tag, ChevronDown, Upload, AlertTriangle } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Search, Package, Loader2, Tag, ChevronDown, Upload, AlertTriangle, Archive, RotateCcw } from 'lucide-react';
 import { Modal, ConfirmModal, useUnsavedChanges, ProductGridSkeleton, EmptyState, ErrorState } from '../ui';
 import { formatPeso } from '../../utils/numberGuards';
 import { getBundleDeleteImpact } from './bundleDeleteContent';
@@ -334,7 +334,7 @@ function BundleImageGrid({ products = [], customImageUrl }) {
 // ─────────────────────────────────────────────────────────────
 // Exported dahil ginagamit din ito ng Product Catalog "All" view
 // (productManagement.jsx) para maisama ang mga bundle sa parehong grid.
-export function BundleCard({ bundle, onEdit, onDelete }) {
+export function BundleCard({ bundle, onEdit, onDelete, archived = false, archiveMode = false, onRestore }) {
   const products = bundle.products || [];
   const bundleOptions = bundle.bundle_options || {}; 
   const originalTotal = Number(bundle.original_total || 0);
@@ -451,17 +451,17 @@ export function BundleCard({ bundle, onEdit, onDelete }) {
 
       <div className="flex border-t border-[#EAE4E0] shrink-0">
         <button
-          onClick={() => onEdit(bundle)}
+          onClick={() => (archived ? onRestore(bundle) : onEdit(bundle))}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 sm:py-3 text-[11px] font-bold uppercase tracking-wide text-[#8A7264] hover:bg-[#F5EFEB] hover:text-[#3B1F0A] transition-colors"
         >
-          <Edit2 size={12} className="sm:w-[13px] sm:h-[13px]" />Edit
+          {archived ? <><RotateCcw size={12} />Restore</> : <><Edit2 size={12} className="sm:w-[13px] sm:h-[13px]" />Edit</>}
         </button>
         <div className="w-px bg-[#EAE4E0]" />
         <button
           onClick={() => onDelete(bundle)}
           className="flex-1 flex items-center justify-center gap-1.5 py-2.5 sm:py-3 text-[11px] font-bold uppercase tracking-wide text-red-600 hover:bg-red-50 transition-colors"
         >
-          <Trash2 size={12} className="sm:w-[13px] sm:h-[13px]" />Delete
+          {archived || archiveMode ? (archived ? <><Trash2 size={12} />Delete</> : <><Archive size={12} />Archive</>) : <><Trash2 size={12} className="sm:w-[13px] sm:h-[13px]" />Delete</>}
         </button>
       </div>
     </div>

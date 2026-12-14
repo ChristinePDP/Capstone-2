@@ -85,14 +85,16 @@ async function getKpiByTimeframe(timeframe) {
     ] = await Promise.all([
       OrdersModel.getByDateRange(startDate, endDate, {
         columns: "amount_paid, status, created_at",
-        excludeCancelled: true
+        excludeCancelled: true,
+        dateColumn: "created_at"
       }),
 
       InventoryLogsModel.getByDateRange(startDate, endDate),
 
       OrdersModel.getByDateRange(priorStartStr, priorEndStr, {
         columns: "amount_paid, status, created_at",
-        excludeCancelled: true
+        excludeCancelled: true,
+        dateColumn: "created_at"
       }),
 
       InventoryLogsModel.getByDateRange(priorStartStr, priorEndStr)
@@ -166,8 +168,9 @@ async function getStackedBarByTimeframe(timeframe) {
 
     const [orders, inventoryLogs] = await Promise.all([
       OrdersModel.getByDateRange(startDate, endDate, {
-        columns: "amount_paid, status, updated_at",
+        columns: "amount_paid, status, created_at",
         excludeCancelled: true,
+        dateColumn: "created_at",
         ascending: true
       }),
 
@@ -341,7 +344,7 @@ async function getStackedBarByTimeframe(timeframe) {
       const dateString =
         type === "expenses"
           ? item.created_at
-          : (item.updated_at || item.created_at);
+          : item.created_at;
 
       if (!dateString) return;
 

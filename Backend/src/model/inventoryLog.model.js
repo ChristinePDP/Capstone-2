@@ -50,16 +50,31 @@ const InventoryLogModel = {
   // pagbilang. Tugma na ito ngayon sa pattern ng OrdersModel
   // (excludeCancelled) at ng getNearExpiring dito mismo sa file na ito.
   getByDateRange: async (startDate, endDate, { ascending = true } = {}) => {
-    const { data, error } = await supabase
-      .from('inventory_logs')
-      .select('id, item_type, item_name, transaction_type, quantity, cost, action, created_at, voided_at')
-      .gte('created_at', startDate)
-      .lte('created_at', endDate)
-      .is('voided_at', null)
-      .order('created_at', { ascending });
+    // Page through inventory logs; Supabase/PostgREST may cap a response at 1,000 rows.
+    // Without pagination, ascending results can omit the newer expense records.
+    const pageSize = 500;
+    const allRows = [];
+    let from = 0;
 
-    if (error) throw error;
-    return data;
+    while (true) {
+      const { data, error } = await supabase
+        .from('inventory_logs')
+        .select('id, item_type, item_name, transaction_type, quantity, cost, action, created_at, voided_at')
+        .gte('created_at', startDate)
+        .lte('created_at', endDate)
+        .is('voided_at', null)
+        .order('created_at', { ascending })
+        .order('id', { ascending })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw error;
+      const page = data || [];
+      allRows.push(...page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+
+    return allRows;
   },
 
   getHistory: async ({ startDate, endDate, itemName, itemType, itemId, limit = 100 } = {}) => {

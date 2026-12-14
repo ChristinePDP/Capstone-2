@@ -18,6 +18,7 @@ import {
   getBundleById,
   createBundle,
   updateBundle,
+  updateBundleArchiveStatus,
   deleteBundle
 } from '../services/productAndEvent.service.js';
 
@@ -378,6 +379,20 @@ export const removeBundle = async (req, res) => {
       message: 'Failed to delete bundle.',
       error: error.message
     });
+  }
+};
+
+export const setBundleArchived = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const archived = req.body?.archived === true;
+    const result = await updateBundleArchiveStatus(id, archived);
+    if (!result) return res.status(404).json({ success: false, message: 'Package or bundle not found.' });
+    emitRealtimeChange({ table: 'promo_bundles', event: 'UPDATE', recordId: id });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    console.error('Bundle Archive Error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update archive status.', error: error.message });
   }
 };
 
