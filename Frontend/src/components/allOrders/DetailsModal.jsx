@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { X, Phone, Calendar, Image as ImageIcon, ReceiptText, Clock, Wallet, User, FileText, MessageSquareText, Download, ChevronLeft, ChevronRight, CheckCircle2, XCircle } from 'lucide-react';
+import { X, Phone, Calendar, Image as ImageIcon, ReceiptText, Clock, Wallet, User, FileText, MessageSquareText, Download, ChevronLeft, ChevronRight, CheckCircle2, XCircle, PencilLine } from 'lucide-react';
 import { ConfirmModal } from '../ui';
 import { formatCount } from '../../utils/numberGuards';
+import TransactionCorrectionModal from './TransactionCorrectionModal';
 
 // ── formatting helpers ──────────────────────────────────────────
 function fmt(n) {
@@ -279,12 +280,13 @@ function TabButton({ active, icon: Icon, children, onClick }) {
 }
 
 // ── DETAILS MODAL ────────────────────────────────────────────
-function DetailsModalContent({ order, isOpen, onClose, onStatusChange, onPaymentVerification }) {
+function DetailsModalContent({ order, isOpen, onClose, onStatusChange, onPaymentVerification, onCorrectionSaved, canCorrectTransactions }) {
   const [activeTab, setActiveTab] = useState('order');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [paymentAction, setPaymentAction] = useState(null);
   const [statusAction, setStatusAction] = useState(null);
   const [lightbox, setLightbox] = useState(null);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
 
   const openLightbox = (images, index = 0) => setLightbox({ images, index });
   const closeLightbox = () => setLightbox(null);
@@ -490,6 +492,11 @@ function DetailsModalContent({ order, isOpen, onClose, onStatusChange, onPayment
             <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
               <h2 id="order-details-heading" className="text-xl sm:text-[22px] font-bold text-[#3B1F0A] leading-tight">Order #{orderNumber}</h2>
               <StatusBadge status={order.status} />
+              {(order.corrected_at || order.correctedAt) && (
+                <span className="rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-red-700">
+                  Corrected
+                </span>
+              )}
             </div>
             {/* Desktop: meta lives right under the title as one quiet line */}
             <p className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[13px] text-[#8A7264]">
@@ -504,14 +511,28 @@ function DetailsModalContent({ order, isOpen, onClose, onStatusChange, onPayment
               ))}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close order details"
-            className="w-11 h-11 sm:w-9 sm:h-9 -mr-2 sm:mr-0 rounded-full flex items-center justify-center text-[#5A453C] hover:bg-[#F5EFEB] transition-colors shrink-0"
-          >
-            <X size={20} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {canCorrectTransactions && !['Ready', 'Completed', 'Cancelled'].includes(order.status) && (
+              <button
+                type="button"
+                onClick={() => setCorrectionOpen(true)}
+                aria-label="Correct transaction"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-red-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
+              >
+                <PencilLine size={15} />
+                <span className="sm:hidden">Correct</span>
+                <span className="hidden sm:inline">Correct transaction</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close order details"
+              className="w-11 h-11 sm:w-9 sm:h-9 -mr-2 sm:mr-0 rounded-full flex items-center justify-center text-[#5A453C] hover:bg-[#F5EFEB] transition-colors shrink-0"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -930,6 +951,14 @@ function DetailsModalContent({ order, isOpen, onClose, onStatusChange, onPayment
         confirmLabel={paymentAction === 'accept' ? 'Confirm Accept' : 'Confirm Reject'}
         variant={paymentAction === 'accept' ? 'primary' : 'danger'}
       />
+
+      {correctionOpen && (
+        <TransactionCorrectionModal
+          order={order}
+          onClose={() => setCorrectionOpen(false)}
+          onSaved={onCorrectionSaved}
+        />
+      )}
     </div>
   );
 }

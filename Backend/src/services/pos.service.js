@@ -375,6 +375,7 @@ export const createPosOrder = async (payload) => {
     
     grand_total: grandTotal,
     payment_type: dbPaymentType, 
+    payment_schedule: isDeposit ? 'half_now_half_pickup' : 'pay_now',
     amount_paid: amountPaid,
     balance,
     // FIX: Buy Now = kukunin ngayon, kaya ang SERVER (Asia/Manila) ang

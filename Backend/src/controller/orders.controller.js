@@ -23,6 +23,28 @@ const OrdersController = {
     }
   },
 
+  async getTransactionCorrections(req, res, next) {
+    try {
+      const corrections = await OrdersService.getTransactionCorrections(req.params.id);
+      return res.status(200).json({ success: true, data: corrections });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async correctTransaction(req, res, next) {
+    try {
+      const result = await OrdersService.correctTransaction(
+        req.params.id,
+        req.body || {},
+        req.admin?.id
+      );
+      return res.status(200).json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async getPaymentProof(req, res, next) {
     try {
       const image = await OrdersService.getPaymentProof(req.params.id);

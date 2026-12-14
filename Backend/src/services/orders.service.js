@@ -5,8 +5,10 @@ import { CheckoutReservationModel } from '../model/checkoutReservation.model.js'
 import { emitRealtimeChange } from './realtime.service.js';
 import { OrderItemsModel } from '../model/orderItems.model.js';
 import { ProductModel } from '../model/product.model.js';
+import { RecipeModel } from '../model/recipe.model.js';
 import { MaterialModel } from '../model/material.model.js';
 import { supabase } from '../config/supabase.js';
+import { TransactionCorrectionModel } from '../model/transactionCorrection.model.js';
 
 // Pinapayagang statuses lang — ito yung ginagamit talaga ng
 // AllOrdersPage.jsx (ORDER_STATUSES filter pills + nextStatus map),
@@ -26,6 +28,18 @@ const getStockLimitField = (product) => {
 };
 
 const PAYMENT_PROOF_BUCKET = 'payment-assets';
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isEmptySlipValue = (field, value) =>
+  ['Multi-image', 'Multi-select'].includes(field.type)
+    ? !Array.isArray(value) || value.length === 0
+    : value === null || value === undefined || String(value).trim() === '';
+
+const matchesPriceOptions = (combo, selected) => (
+  isPlainObject(combo)
+  && isPlainObject(selected)
+  && Object.keys(combo).length === Object.keys(selected).length
+  && Object.entries(combo).every(([key, value]) => selected[key] === value)
+);
 
 // Ang nakaimbak sa DB ay pwedeng (a) bucket-relative path, o (b) buong
 // Supabase URL. Kapag URL, kunin din ang BUCKET mula rito — dati ay
@@ -102,6 +116,194 @@ const OrdersService = {
       throw err;
     }
     return order;
+  },
+
+  async getTransactionCorrections(id) {
+    const order = await OrdersModel.findById(id);
+    if (!order) {
+      const err = new Error('Order not found');
+      err.status = 404;
+      throw err;
+    }
+    return TransactionCorrectionModel.findByOrderId(id);
+  },
+
+  async correctTransaction(id, {
+    reason,
+    items,
+    amount_received: amountReceived,
+    payment_schedule: paymentSchedule,
+  }, actorId) {
+    if (!id || !actorId) {
+      const err = new Error('Order and admin identifiers are required.');
+      err.status = 400;
+      throw err;
+    }
+    if (typeof reason !== 'string' || reason.trim().length < 5 || reason.length > 500) {
+      const err = new Error('Enter a correction reason between 5 and 500 characters.');
+      err.status = 400;
+      throw err;
+    }
+    if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
+      const err = new Error('Submit at least one order item to correct.');
+      err.status = 400;
+      throw err;
+    }
+    const normalizedAmountReceived = Number(amountReceived);
+    if (
+      !Number.isFinite(normalizedAmountReceived)
+      || normalizedAmountReceived < 0
+      || normalizedAmountReceived > 99999999.99
+      || Math.round(normalizedAmountReceived * 100) / 100 !== normalizedAmountReceived
+    ) {
+      const err = new Error('Amount received must be a non-negative amount with at most two decimal places.');
+      err.status = 400;
+      throw err;
+    }
+
+    const order = await OrdersModel.findById(id);
+    if (!order) {
+      const err = new Error('Order not found.');
+      err.status = 404;
+      throw err;
+    }
+
+    const normalizedPaymentSchedule = paymentSchedule
+      || order.payment_schedule
+      || (order.order_type === 'Pre-Order' && order.payment_type === 'deposit'
+        ? 'half_now_half_pickup'
+        : 'pay_now');
+    if (!['pay_now', 'pay_at_pickup', 'half_now_half_pickup'].includes(normalizedPaymentSchedule)
+      || (order.order_type !== 'Pre-Order' && normalizedPaymentSchedule !== 'pay_now')) {
+      const err = new Error('Choose a valid payment schedule for this order.');
+      err.status = 400;
+      throw err;
+    }
+
+    const normalizedItems = items.map((item) => {
+      const quantity = Number(item?.quantity);
+      const hasExistingId = typeof item?.id === 'string';
+      const productId = item?.product_id;
+      const slipDetails = item?.order_slip_details ?? {};
+      const specialInstructions = item?.special_instructions ?? '';
+      const referenceUrl = item?.customer_reference_url ?? '';
+      const selectedPriceOptions = item?.selected_price_options ?? null;
+      if (
+        (hasExistingId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id))
+        || (!hasExistingId && (
+          typeof productId !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId)
+        ))
+        || !Number.isInteger(quantity)
+        || quantity < 1
+        || quantity > 1000000
+        || !isPlainObject(slipDetails)
+        || Buffer.byteLength(JSON.stringify(slipDetails), 'utf8') > 20000
+        || typeof specialInstructions !== 'string'
+        || specialInstructions.length > 5000
+        || typeof referenceUrl !== 'string'
+        || referenceUrl.length > 2048
+        || (referenceUrl !== '' && !/^https?:\/\//i.test(referenceUrl))
+        || (selectedPriceOptions !== null && !isPlainObject(selectedPriceOptions))
+      ) {
+        const err = new Error('Each item needs a valid quantity and valid correction details.');
+        err.status = 400;
+        throw err;
+      }
+      return {
+        ...(hasExistingId ? { id: item.id.toLowerCase() } : { product_id: productId.toLowerCase() }),
+        quantity,
+        order_slip_details: slipDetails,
+        special_instructions: specialInstructions,
+        customer_reference_url: referenceUrl,
+        ...(hasExistingId ? {} : { selected_price_options: selectedPriceOptions }),
+      };
+    });
+
+    const existingIds = normalizedItems.filter(item => item.id).map(item => item.id);
+    const newProductIds = normalizedItems.filter(item => item.product_id).map(item => item.product_id);
+    if (
+      new Set(existingIds).size !== existingIds.length
+      || new Set(newProductIds).size !== newProductIds.length
+    ) {
+      const err = new Error('Each existing item and added product may only appear once.');
+      err.status = 400;
+      throw err;
+    }
+
+    if (newProductIds.length) {
+      const { data: products, error: productsError } = await supabase
+        .from('products')
+        .select('id, category, is_archived, order_type, pricing_mode, price_matrix, order_slip_fields')
+        .in('id', newProductIds);
+      if (productsError) throw productsError;
+
+      const productById = new Map((products || []).map(product => [product.id, product]));
+      const addedItemsByProductId = new Map(
+        normalizedItems.filter(item => item.product_id).map(item => [item.product_id, item])
+      );
+      const orderType = order.order_type;
+      const eligibleOrderType = orderType === 'Buy Now' ? 'Pick-up Today' : 'Pre-order';
+      const formulaByProductId = orderType === 'Pre-Order'
+        ? await RecipeModel.findFormulaStatusByProductIds(newProductIds)
+        : new Map();
+      const unavailableProduct = newProductIds.some(productId => {
+        const product = productById.get(productId);
+        return !product
+          || product.is_archived
+          || product.category === 'Package'
+          || !['Both', eligibleOrderType].includes(product.order_type)
+          || (
+            product.pricing_mode === 'variable'
+            && !product.price_matrix?.some(entry => matchesPriceOptions(
+              entry.combo,
+              addedItemsByProductId.get(productId)?.selected_price_options
+            ))
+          )
+          || (
+            orderType === 'Pre-Order'
+            && product.category !== 'Celebration Material'
+            && formulaByProductId.get(productId)?.has_production_formula !== true
+          );
+      });
+      if (unavailableProduct) {
+        const err = new Error('One or more added products are unavailable for this order type.');
+        err.status = 400;
+        throw err;
+      }
+
+      const missingRequiredSlip = newProductIds.some(productId => {
+        const product = productById.get(productId);
+        const item = addedItemsByProductId.get(productId);
+        return (product?.order_slip_fields || []).some(field => {
+          const optional = field.optional === true || field.isOptional === true || field.required === false;
+          return !optional && isEmptySlipValue(field, item.order_slip_details[field.label]);
+        });
+      });
+      if (missingRequiredSlip) {
+        const err = new Error('Complete the required order slip fields for each added product.');
+        err.status = 400;
+        throw err;
+      }
+    }
+
+    const { data, error } = await supabase.rpc('correct_order_transaction', {
+      p_order_id: id,
+      p_actor_id: actorId,
+      p_reason: reason.trim(),
+      p_items: normalizedItems,
+      p_amount_paid: normalizedAmountReceived,
+      p_payment_schedule: normalizedPaymentSchedule,
+    });
+
+    if (error) {
+      const err = new Error(error.message || 'Failed to correct transaction.');
+      err.status = error.code === 'P0002' ? 404 : 400;
+      throw err;
+    }
+
+    emitRealtimeChange({ table: 'orders', event: 'UPDATE', recordId: id });
+    return data;
   },
 
   async getPaymentProof(id) {

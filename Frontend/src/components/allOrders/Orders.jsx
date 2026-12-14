@@ -98,12 +98,17 @@ function TypeCell({ order, orderType }) {
 // mismo (hindi ang label na `payment_type`) ang pinagbabatayan kung talagang
 // "Deposit" pa ba dapat ipakita.
 function PaymentDisplay({ order }) {
-  const payType = order.paymentType || order.payment_type;
-  const amtPaid = order.amountPaid  || order.amount_paid;
+  const amtPaid = order.amountPaid ?? order.amount_paid ?? 0;
   const balance = order.balance ?? order.remainingBalance ?? 0;
-  const isFullyPaid = payType !== 'deposit' || Number(balance) <= 0;
-  if (!isFullyPaid) {
-    return <p className="text-slate-700 font-semibold text-[13.5px] whitespace-nowrap">Deposit: {fmt(amtPaid)}</p>;
+  if (Number(balance) > 0) {
+    const schedule = order.paymentSchedule || order.payment_schedule;
+    const label = schedule === 'pay_at_pickup'
+      ? `Pay at pickup: ${fmt(balance)}`
+      : schedule === 'half_now_half_pickup'
+        || (!schedule && (order.paymentType || order.payment_type) === 'deposit')
+        ? `Deposit: ${fmt(amtPaid)}`
+        : `Balance due: ${fmt(balance)}`;
+    return <p className="text-slate-700 font-semibold text-[13.5px] whitespace-nowrap">{label}</p>;
   }
   return <p className="text-slate-700 font-semibold text-[13.5px] whitespace-nowrap">Fully Paid</p>;
 }
@@ -297,11 +302,19 @@ export default function Orders({ orders, loading, error, onRetry, onViewOrder, o
               const pickupTimeEnd = order.pickupTimeEnd || order.pickup_time_end;
               const orderId    = order.order_number || order.id;
               const items      = order.items      || order.order_items || [];
+              const isCorrected = Boolean(order.corrected_at || order.correctedAt);
               return (
                 <div key={order.id} className="bg-white rounded-2xl border border-[#EAE4E0] shadow-sm p-4 flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#8A7264] truncate">#{orderId}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-xs font-semibold text-[#8A7264] truncate">#{orderId}</p>
+                        {isCorrected && (
+                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700">
+                            Corrected
+                          </span>
+                        )}
+                      </div>
                       <p className="font-bold text-[#3B1F0A] text-base leading-tight truncate">{displayName(order, customer)}</p>
                       <p className="text-[13px] text-[#8A7264]">{displayPhone(customer)}</p>
                     </div>
@@ -377,9 +390,19 @@ export default function Orders({ orders, loading, error, onRetry, onViewOrder, o
             const pickupTime = order.pickupTime || order.pickup_time;
             const pickupTimeEnd = order.pickupTimeEnd || order.pickup_time_end;
             const orderId    = order.order_number || order.id;
+            const isCorrected = Boolean(order.corrected_at || order.correctedAt);
             return (
               <Tr key={order.id} className="hover:bg-slate-50 transition-colors border-b border-slate-100">
-                <Td className="text-[12px] font-medium text-slate-500 whitespace-nowrap">#{orderId}</Td>
+                <Td className="text-[12px] font-medium text-slate-500 whitespace-nowrap">
+                  <div className="flex flex-col items-start gap-1">
+                    <span>#{orderId}</span>
+                    {isCorrected && (
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700">
+                        Corrected
+                      </span>
+                    )}
+                  </div>
+                </Td>
                 <Td className="min-w-0 max-w-0">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="truncate font-semibold text-slate-900 text-[14px]" title={displayName(order, customer)}>{displayName(order, customer)}</p>

@@ -6,6 +6,15 @@ import Orders from '../components/allOrders/Orders';
 import DetailsModal from '../components/allOrders/DetailsModal';
 
 const SAVE_KEY = 'orders-detail-open';
+
+function hasAdminRole() {
+  try {
+    const account = JSON.parse(localStorage.getItem('admin') || 'null');
+    return String(account?.role || '').split(',').some(role => role.trim().toLowerCase() === 'admin');
+  } catch {
+    return false;
+  }
+}
 function loadSaved(locKey) {
   try {
     const s = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null');
@@ -27,6 +36,7 @@ const [selectedOrder, setSelectedOrder] = useState(() => loadSaved(location.key)
   const [detailOpen, setDetailOpen] = useState(() => !!loadSaved(location.key));
   const [loadError, setLoadError] = useState(null);
   const [isReloadingOrders, setIsReloadingOrders] = useState(true);
+  const canCorrectTransactions = hasAdminRole();
 
   const reloadOrders = useCallback(async () => {
     setLoadError(null);
@@ -107,6 +117,11 @@ const [selectedOrder, setSelectedOrder] = useState(() => loadSaved(location.key)
     }
   };
 
+  const handleCorrectionSaved = async () => {
+    await reloadOrders();
+    showToast('Transaction correction saved with an audit history.');
+  };
+
   return (
     <div className="space-y-5">
       <Orders
@@ -124,6 +139,8 @@ const [selectedOrder, setSelectedOrder] = useState(() => loadSaved(location.key)
         onClose={handleCloseModal}
         onStatusChange={handleStatusChange}
         onPaymentVerification={handlePaymentVerification}
+        canCorrectTransactions={canCorrectTransactions}
+        onCorrectionSaved={handleCorrectionSaved}
       />
     </div>
   );

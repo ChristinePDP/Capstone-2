@@ -886,6 +886,9 @@ export const createDatabaseOrder = async (payload, manualPayment = null) => {
     subtotal: payload.payment.grandTotal,
     grand_total: payload.payment.grandTotal,
     payment_type: paymentData.type,
+    payment_schedule: payload.orderType === 'Pre-Order' && paymentData.type === 'deposit'
+      ? 'half_now_half_pickup'
+      : 'pay_now',
     amount_paid: paymentData.amountDueNow,
     balance: paymentData.balanceAtPickup,
     pickup_date: payload.pickup.date,

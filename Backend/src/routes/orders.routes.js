@@ -1,7 +1,7 @@
 // backend/routes/orders.routes.js
 import { Router } from 'express';
 import { OrdersController } from '../controller/orders.controller.js';
-import { authMiddlewareJwt, requireAnyRole } from '../middleware/auth.middleware.js';
+import { authMiddlewareJwt, requireAnyRole, requireRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
@@ -14,6 +14,8 @@ router.get('/', OrdersController.getAllOrders);
 router.get('/pending-celebration-materials', OrdersController.getPendingCelebrationMaterialRestock);
 
 router.get('/:id/payment-proof', OrdersController.getPaymentProof);
+router.get('/:id/corrections', requireRole('admin'), OrdersController.getTransactionCorrections);
+router.post('/:id/corrections', requireRole('admin'), OrdersController.correctTransaction);
 
 // GET  /api/inventory/orders/:id      -> isang order (with customer + items)
 router.get('/:id', OrdersController.getOrderById);
