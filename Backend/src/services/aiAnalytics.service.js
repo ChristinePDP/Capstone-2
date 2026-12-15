@@ -1035,7 +1035,8 @@ async function getExpiryAdvisoryContext(days, ingredientToProducts) {
     return {
       itemName: row.item_name,
       itemType: row.item_type,
-      quantity: Number(row.quantity || 0),
+      quantity: Number(row.remaining_quantity || 0),
+      unit: row.remaining_unit || row.unit || "",
       expirationDate: row.expiration_date,
       possibleProducts,
     };

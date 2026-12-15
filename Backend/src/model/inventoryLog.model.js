@@ -97,18 +97,20 @@ const InventoryLogModel = {
     },
 
     getNearExpiring: async (daysAhead = 14) => {
-    const today = new Date();
-    const todayStr = today.toISOString().slice(0, 10);
-    const future = new Date(today);
-    future.setDate(future.getDate() + daysAhead);
+    const todayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    const future = new Date(`${todayStr}T00:00:00Z`);
+    future.setUTCDate(future.getUTCDate() + daysAhead);
     const futureStr = future.toISOString().slice(0, 10);
 
     const { data, error } = await supabase
       .from('inventory_logs')
-      .select('id, item_type, item_name, transaction_type, quantity, cost, action, created_at, expiration_date')
+      .select('id, item_type, item_name, transaction_type, quantity, remaining_quantity, remaining_unit, unit, cost, action, created_at, expiration_date')
       .eq('transaction_type', 'IN')
       .is('voided_at', null)
       .not('expiration_date', 'is', null)
+      .gt('remaining_quantity', 0)
       .gte('expiration_date', todayStr)
       .lte('expiration_date', futureStr)
       .order('expiration_date', { ascending: true });
