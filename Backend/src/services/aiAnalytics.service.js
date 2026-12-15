@@ -3055,10 +3055,9 @@ function sumSalesAndExpenses(orders, inventoryLogs) {
     return sum;
   }, 0);
 
-  const grossProfit = totalSales - totalExpenses;
-  const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
+  const recordedMargin = totalSales - totalExpenses;
 
-  return { totalSales, totalExpenses, grossProfit, profitMargin };
+  return { totalSales, totalExpenses, recordedMargin };
 }
 
 async function getTopProductsForRange(startDate, endDate, limit = PS_TOP_PRODUCTS_COUNT) {
@@ -3127,7 +3126,7 @@ You are given ALREADY-COMPUTED figures comparing the business's current 7-day pe
 CRITICAL RULES:
 1. Write a 2 to 3 sentence executive summary in clear, simple, friendly English describing the performance. Address the reader directly as the owner (e.g. "boss", "you") — never refer to the business by a system or platform name.
 2. Explicitly compare the current 7 days against the previous 7 days. State clearly if the performance improved or declined based on the provided current vs prior metrics. (e.g. "Sales went up from ₱4,000 last week to ₱5,000 this week...").
-3. Incorporate the computed Total Sales, Gross Profit, and Total Expenses. Format currency correctly (e.g. ₱5,000). You do not need to list exact percentage formulas unless it makes the narrative sound natural, but focus on comparing the real monetary values.
+3. Include totalSales, recordedMargin, and totalExpenses for both periods. recordedMargin is a monetary PHP amount equal to totalSales minus totalExpenses. State it as currency (for example, peso values like 26,274.34), NEVER as a percentage. Do not use, calculate, or mention a profit-margin percentage.
 4. HIGHLIGHT key figures by wrapping them in double asterisks so they become bold (e.g. **₱5,000**).
 5. Do NOT alter any numeric value.
 6. Preserve the exact topProducts array in the JSON response.
